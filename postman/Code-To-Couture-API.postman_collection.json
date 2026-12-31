@@ -1,0 +1,268 @@
+{
+  "info": {
+    "name": "Code To Couture — Backend API",
+    "description": "Complete importable Postman collection for the Code To Couture Order Management REST API & Shopify Webhook System. Configure BASE_URL (local or deployed Render URL) and TOKEN collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BASE_URL", "value": "http://localhost:5000", "type": "string" },
+    { "key": "TOKEN", "value": "", "type": "string" },
+    { "key": "ORDER_ID", "value": "", "type": "string" },
+    { "key": "IDEMPOTENCY_KEY", "value": "ctc-order-key-001", "type": "string" },
+    { "key": "WEBHOOK_EVENT_ID", "value": "shopify-evt-001", "type": "string" },
+    { "key": "SHOPIFY_HMAC", "value": "REPLACE_WITH_COMPUTED_BASE64_HMAC_SHA256", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{TOKEN}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User (Success)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Mehta\",\n  \"email\": \"aarav@example.com\",\n  \"password\": \"StrongPassword123!\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/auth/register"
+          }
+        },
+        {
+          "name": "Login User (Saves TOKEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.token) { pm.collectionVariables.set('TOKEN', res.data.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aarav@example.com\",\n  \"password\": \"StrongPassword123!\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Login User (Invalid Credentials - 401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"aarav@example.com\",\n  \"password\": \"WrongPassword\"\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Create Order (Idempotent, Saves ORDER_ID)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?._id) { pm.collectionVariables.set('ORDER_ID', res.data._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{IDEMPOTENCY_KEY}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Riya Kapoor\",\n  \"customerEmail\": \"riya@example.com\",\n  \"customerContact\": {\n    \"phone\": \"+91-9876543210\",\n    \"address\": \"42 Linking Road, Mumbai\"\n  },\n  \"items\": [\n    {\n      \"productName\": \"Embroidered Silk Kurta\",\n      \"productId\": \"SKU-KR-101\",\n      \"quantity\": 2,\n      \"unitPrice\": 149.99\n    },\n    {\n      \"productName\": \"Zari Dupatta\",\n      \"productId\": \"SKU-DP-204\",\n      \"quantity\": 1,\n      \"unitPrice\": 59.5\n    }\n  ]\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/orders"
+          }
+        },
+        {
+          "name": "Create Order (Idempotency Key Payload Mismatch - 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{IDEMPOTENCY_KEY}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Different Customer\",\n  \"customerEmail\": \"other@example.com\",\n  \"items\": [\n    {\n      \"productName\": \"Different Item\",\n      \"quantity\": 1,\n      \"unitPrice\": 99.0\n    }\n  ]\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/orders"
+          }
+        },
+        {
+          "name": "Create Order (Invalid Input - 400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"R\",\n  \"customerEmail\": \"invalid-email\",\n  \"items\": [\n    {\n      \"productName\": \"Broken Item\",\n      \"quantity\": 0,\n      \"unitPrice\": -10\n    }\n  ]\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/orders"
+          }
+        },
+        {
+          "name": "Get All Orders (Pagination + Filter)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/orders?page=1&limit=10&email=riya@example.com&status=pending"
+          }
+        },
+        {
+          "name": "Get Order By ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/orders/{{ORDER_ID}}"
+          }
+        },
+        {
+          "name": "Get Non-Existent Order (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/orders/6773f0a2b1c2d3e4f5999999"
+          }
+        },
+        {
+          "name": "Update Order (Mark Paid & Adjust Qty)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"paid\",\n  \"items\": [\n    {\n      \"productName\": \"Embroidered Silk Kurta\",\n      \"productId\": \"SKU-KR-101\",\n      \"quantity\": 3,\n      \"unitPrice\": 149.99\n    }\n  ]\n}"
+            },
+            "url": "{{BASE_URL}}/api/v1/orders/{{ORDER_ID}}"
+          }
+        },
+        {
+          "name": "Cancel Order",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/orders/{{ORDER_ID}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Shopify orders/create Webhook",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Shopify-Topic", "value": "orders/create" },
+              { "key": "X-Shopify-Webhook-Id", "value": "{{WEBHOOK_EVENT_ID}}" },
+              { "key": "X-Shopify-Shop-Domain", "value": "code-to-couture.myshopify.com" },
+              { "key": "X-Shopify-Hmac-SHA256", "value": "{{SHOPIFY_HMAC}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"id\":9876543210,\"email\":\"buyer@couture.example\",\"financial_status\":\"paid\",\"customer\":{\"first_name\":\"Neha\",\"last_name\":\"Sharma\",\"email\":\"buyer@couture.example\"},\"line_items\":[{\"product_id\":112233,\"title\":\"Handloom Dupatta\",\"quantity\":1,\"price\":\"89.50\"}]}"
+            },
+            "url": "{{BASE_URL}}/api/v1/webhooks/shopify"
+          }
+        },
+        {
+          "name": "Shopify Webhook (Invalid HMAC - 401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Shopify-Topic", "value": "products/update" },
+              { "key": "X-Shopify-Webhook-Id", "value": "shopify-evt-bad-hmac" },
+              { "key": "X-Shopify-Hmac-SHA256", "value": "invalid-signature" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"id\":555,\"title\":\"Silk Lehenga\"}"
+            },
+            "url": "{{BASE_URL}}/api/v1/webhooks/shopify"
+          }
+        },
+        {
+          "name": "Get Webhook Monitoring Status (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/webhooks/status"
+          }
+        },
+        {
+          "name": "List Webhook Events (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/webhooks/events?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Retry Dead-Letter Webhook Event (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{BASE_URL}}/api/v1/webhooks/events/{{WEBHOOK_EVENT_ID}}/retry"
+          }
+        }
+      ]
+    }
+  ]
+}

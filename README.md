@@ -369,5 +369,3 @@ See the full architecture diagram and deep dive in [docs/system-design.md](./doc
 - Rate limiting uses the default in-memory store; multi-instance deployments should configure `rate-limit-redis`.
 - Webhook admin monitoring uses HTTP polling; production setups can add structured JSON logging (`pino`), Prometheus metrics, and dead-letter alerting.
 - A stuck-event visibility-timeout sweeper is recommended for recovering events left in `processing` if a worker container crashes mid-job.
-#   c o u t u r e A M  
- 
